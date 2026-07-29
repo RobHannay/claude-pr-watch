@@ -37,7 +37,7 @@ In Claude Code:
 - It just runs: mention a PR, open a PR, review a PR — Claude registers it, and its events appear in your session as they happen.
 - Ask Claude to "watch this PR" / "watch MetaviewAI/web-app#1234" to register one explicitly.
 - `/pr-watch` — arm manually (e.g. after stopping it, or if you disable the auto-arm hook).
-- The watchlist is a plain text file (one `owner/repo#num` or PR URL per line), re-read every cycle — you can edit it yourself.
+- Each session gets its own watchlist (`$TMPDIR/claude-pr-watch/<session-id>.watchlist`, created by the hook) — sessions never see each other's PRs, and a resumed session keeps its list. It's a plain text file (one `owner/repo#num` or PR URL per line), re-read every cycle — you can edit it yourself.
 
 ## Tuning
 

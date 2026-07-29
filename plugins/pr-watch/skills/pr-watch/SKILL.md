@@ -10,7 +10,7 @@ The watcher monitors only the PRs **this session registers** — not all of the 
 
 1. If a Monitor running `watch-pr-activity.sh` is already active in this session, don't arm another — just register PRs (below).
 2. Check dependencies: `gh` (authenticated) and `jq` on PATH. If missing, tell the user and stop.
-3. Create an empty watchlist file in your scratchpad (e.g. `<scratchpad>/pr-watchlist.txt`).
+3. Use the per-session watchlist path from the session-start hook context if present; otherwise create an empty file in your scratchpad.
 4. Call the Monitor tool with:
    - `command`: `WATCH_LIST=<absolute watchlist path> bash "${CLAUDE_PLUGIN_ROOT}/scripts/watch-pr-activity.sh"`
    - `description`: `PR activity on session-registered PRs`
