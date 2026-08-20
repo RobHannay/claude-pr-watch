@@ -52,6 +52,33 @@ if ! ( set -C; echo $$ > "$LOCK" ) 2>/dev/null; then
   ( set -C; echo $$ > "$LOCK" ) 2>/dev/null || LOCK=""
 fi
 trap '[ "$CLEANUP" = 1 ] && rm -rf "$STATE_DIR"; [ -n "$LOCK" ] && rm -f "$LOCK"' EXIT
+trap 'exit 0' TERM   # superseded watchers stop cleanly, not as failures
+
+# /clear hands the SAME session process a NEW session_id — new watchlist, new
+# lock — so the per-watchlist lock can't see the pre-clear watcher. Supersede
+# instead: stop any other watcher descended from the same claude session
+# process (newest wins). Watchers of other sessions have different ancestors
+# and are left alone.
+claude_ancestor() {
+  ca_pid=$1
+  while [ -n "$ca_pid" ] && [ "$ca_pid" != "1" ] && [ "$ca_pid" != "0" ]; do
+    ca_cmd=$(ps -p "$ca_pid" -o comm= 2>/dev/null | tr -d ' ')
+    [ -z "$ca_cmd" ] && return 1
+    case "$ca_cmd" in *claude*|*node*) echo "$ca_pid"; return 0 ;; esac
+    ca_pid=$(ps -p "$ca_pid" -o ppid= 2>/dev/null | tr -d ' ')
+  done
+  return 1
+}
+MY_ANC=$(claude_ancestor $$)
+if [ -n "$MY_ANC" ]; then
+  for opid in $(ps ax -o pid=,command= | awk '$2 == "bash" && $3 ~ /watch-pr-activity/ {print $1}'); do
+    [ "$opid" = "$$" ] && continue
+    oanc=$(claude_ancestor "$opid") || continue
+    if [ "$oanc" = "$MY_ANC" ]; then
+      kill "$opid" 2>/dev/null && echo "SUPERSEDED: stopped an older watcher (pid $opid) from before a /clear of this session."
+    fi
+  done
+fi
 
 # Emits TSV: key <TAB> author[ on path] <TAB> snippet — aggregated per PR below.
 COMMENT_FILTER='
