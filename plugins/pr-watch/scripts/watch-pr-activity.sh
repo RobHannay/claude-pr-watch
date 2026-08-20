@@ -37,6 +37,22 @@ DONE="$STATE_DIR/done.keys"  # merged/closed keys — skipped on every later cyc
 touch "$DONE"
 TAB=$(printf '\t')
 
+# Singleton per watchlist: /clear re-fires the SessionStart hook while the old
+# monitor is still running, so a duplicate watcher may get armed. The lock makes
+# that harmless — the newcomer sees a live owner and exits immediately.
+LOCK="$LIST.lock"
+if ! ( set -C; echo $$ > "$LOCK" ) 2>/dev/null; then
+  owner=$(cat "$LOCK" 2>/dev/null)
+  if [ -n "$owner" ] && ps -p "$owner" -o command= 2>/dev/null | grep -q watch-pr-activity; then
+    echo "DUPLICATE: a watcher (pid $owner) is already active for this watchlist — exiting; events continue from the existing one."
+    exit 0
+  fi
+  rm -f "$LOCK"
+  # Can't create a lock (e.g. unwritable dir): run unlocked rather than not at all.
+  ( set -C; echo $$ > "$LOCK" ) 2>/dev/null || LOCK=""
+fi
+trap '[ "$CLEANUP" = 1 ] && rm -rf "$STATE_DIR"; [ -n "$LOCK" ] && rm -f "$LOCK"' EXIT
+
 # Emits TSV: key <TAB> author[ on path] <TAB> snippet — aggregated per PR below.
 COMMENT_FILTER='
   .[]
